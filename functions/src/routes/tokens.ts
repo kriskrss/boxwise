@@ -1,4 +1,4 @@
-import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
 import {
   CreateAgentTokenRequestSchema,
   CreateAgentTokenResponseSchema,
@@ -6,7 +6,9 @@ import {
   ListAgentTokensResponseSchema,
   RevokeAgentTokenResponseSchema,
 } from "../../../shared/schemas";
-import { AUTH_SECURITY, errorResponse, stubHandler } from "./helpers";
+import { requireUserActor, type BoxwiseApp } from "../middleware/auth";
+import type { AgentTokenService } from "../services/tokens";
+import { AUTH_SECURITY, errorResponse } from "./helpers";
 
 const TokenIdParamsSchema = z.object({
   tokenId: EntityIdSchema,
@@ -71,8 +73,24 @@ export const revokeAgentTokenRoute = createRoute({
   },
 });
 
-export function registerTokenRoutes(app: OpenAPIHono) {
-  app.openapi(listAgentTokensRoute, stubHandler());
-  app.openapi(createAgentTokenRoute, stubHandler());
-  app.openapi(revokeAgentTokenRoute, stubHandler());
+export function registerTokenRoutes(app: BoxwiseApp, tokenService: AgentTokenService) {
+  app.openapi(listAgentTokensRoute, async (c) => {
+    const auth = requireUserActor(c);
+    const tokens = await tokenService.listTokens(auth.uid, auth.spaceId);
+    return c.json({ tokens }, 200);
+  });
+
+  app.openapi(createAgentTokenRoute, async (c) => {
+    const auth = requireUserActor(c);
+    const body = c.req.valid("json");
+    const created = await tokenService.createToken(auth.uid, auth.spaceId, body.name);
+    return c.json(created, 201);
+  });
+
+  app.openapi(revokeAgentTokenRoute, async (c) => {
+    const auth = requireUserActor(c);
+    const { tokenId } = c.req.valid("param");
+    const result = await tokenService.revokeToken(auth.uid, auth.spaceId, tokenId);
+    return c.json(result, 200);
+  });
 }

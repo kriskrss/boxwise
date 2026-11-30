@@ -1,6 +1,8 @@
-import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
 import { BootstrapSpaceRequestSchema, BootstrapSpaceResponseSchema } from "../../../shared/schemas";
-import { AUTH_SECURITY, errorResponse, stubHandler } from "./helpers";
+import { requireUserActor, type BoxwiseApp } from "../middleware/auth";
+import type { AgentTokenService } from "../services/tokens";
+import { AUTH_SECURITY, errorResponse } from "./helpers";
 
 export const bootstrapSpaceRoute = createRoute({
   method: "post",
@@ -33,6 +35,10 @@ export const bootstrapSpaceRoute = createRoute({
   },
 });
 
-export function registerSpaceRoutes(app: OpenAPIHono) {
-  app.openapi(bootstrapSpaceRoute, stubHandler());
+export function registerSpaceRoutes(app: BoxwiseApp, tokenService: AgentTokenService) {
+  app.openapi(bootstrapSpaceRoute, async (c) => {
+    const auth = requireUserActor(c);
+    const space = await tokenService.bootstrapSpace(auth.uid, auth.email ?? null);
+    return c.json({ space }, 200);
+  });
 }
