@@ -49,8 +49,8 @@ export function resolveApiBaseUrl(): string {
   if (Platform.OS === "web" && typeof window !== "undefined") {
     const { hostname, port } = window.location;
     if (hostname === "localhost" || hostname === "127.0.0.1") {
-      // Hosting Emulator (:5000) rewrites /api/** directly to the api function on the same origin.
-      if (port === "5000") {
+      // Hosting Emulator (:5050 on macOS or :5000) rewrites /api/** directly to the api function on the same origin.
+      if (port === "5000" || port === "5050") {
         return "";
       }
       // Standalone Expo web dev server (e.g., :8081) talks directly to the Functions Emulator.

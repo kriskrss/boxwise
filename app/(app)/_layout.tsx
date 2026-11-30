@@ -2,7 +2,6 @@ import { Link, Slot, usePathname } from "expo-router";
 import React, { useState } from "react";
 import {
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -40,8 +39,8 @@ export default function AuthenticatedLayout() {
         >
           <View style={styles.headerInner}>
             <View style={styles.leftCluster}>
-              <Link href="/" asChild>
-                <Pressable accessibilityRole="link" style={styles.brandLink}>
+              <Link href="/" style={styles.brandLink}>
+                <View style={styles.brandRow}>
                   <Image
                     source={
                       isDark
@@ -53,7 +52,7 @@ export default function AuthenticatedLayout() {
                   <Text style={[TYPOGRAPHY.roomHeading, { color: palette.textPrimary }]}>
                     Boxwise
                   </Text>
-                </Pressable>
+                </View>
               </Link>
 
               {!isCompact ? (
@@ -61,11 +60,15 @@ export default function AuthenticatedLayout() {
                   {NAV_ITEMS.map((item) => {
                     const active = item.match(pathname);
                     return (
-                      <Link key={item.href} href={item.href} asChild>
-                        <Pressable
-                          accessibilityRole="tab"
-                          accessibilityState={{ selected: active }}
-                          testID={`nav-${item.label.toLowerCase()}`}
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                        testID={`nav-${item.label.toLowerCase()}`}
+                        style={styles.navLink}
+                      >
+                        <View
                           style={[
                             styles.navTab,
                             {
@@ -82,7 +85,7 @@ export default function AuthenticatedLayout() {
                           >
                             {item.label}
                           </Text>
-                        </Pressable>
+                        </View>
                       </Link>
                     );
                   })}
@@ -125,11 +128,15 @@ export default function AuthenticatedLayout() {
               {NAV_ITEMS.map((item) => {
                 const active = item.match(pathname);
                 return (
-                  <Link key={item.href} href={item.href} asChild>
-                    <Pressable
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: active }}
-                      testID={`mobile-nav-${item.label.toLowerCase()}`}
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    testID={`mobile-nav-${item.label.toLowerCase()}`}
+                    style={styles.mobileNavLink}
+                  >
+                    <View
                       style={[
                         styles.mobileNavTab,
                         {
@@ -146,7 +153,7 @@ export default function AuthenticatedLayout() {
                       >
                         {item.label}
                       </Text>
-                    </Pressable>
+                    </View>
                   </Link>
                 );
               })}
@@ -197,6 +204,9 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
   },
   brandLink: {
+    textDecorationLine: "none",
+  },
+  brandRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.sm + 2,
@@ -210,6 +220,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.xs + 2,
+  },
+  navLink: {
+    textDecorationLine: "none",
   },
   navTab: {
     minHeight: 36,
@@ -240,8 +253,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: SPACING.sm,
   },
-  mobileNavTab: {
+  mobileNavLink: {
     flex: 1,
+    textDecorationLine: "none",
+  },
+  mobileNavTab: {
+    width: "100%",
     minHeight: 36,
     borderRadius: RADII.button,
     borderWidth: 1,

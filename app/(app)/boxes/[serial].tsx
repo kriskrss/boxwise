@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Badge, Button } from "../../../src/components";
@@ -6,6 +6,7 @@ import { RADII, SPACING, TYPOGRAPHY, useTheme } from "../../../src/theme/ThemeCo
 
 export default function BoxPlaceholderScreen() {
   const { palette } = useTheme();
+  const router = useRouter();
   const { serial } = useLocalSearchParams<{ serial: string }>();
   const resolvedSerial = Array.isArray(serial) ? serial[0] : serial;
 
@@ -28,9 +29,12 @@ export default function BoxPlaceholderScreen() {
           Rapid item cataloging, 1-tap item Move, and room reassignment will be wired here in Phase 4.
         </Text>
         <View style={styles.actions}>
-          <Link href="/" asChild>
-            <Button label="Back to Rooms" variant="secondary" size="sm" />
-          </Link>
+          <Button
+            label="Back to Rooms"
+            variant="secondary"
+            size="sm"
+            onPress={() => router.push("/")}
+          />
         </View>
       </View>
     </View>

@@ -1,4 +1,4 @@
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Badge, Button } from "../../src/components";
@@ -8,6 +8,7 @@ import { RADII, SPACING, TYPOGRAPHY, useTheme } from "../../src/theme/ThemeConte
 
 export default function RoomsPlaceholderScreen() {
   const { palette } = useTheme();
+  const router = useRouter();
   const { space, user } = useAuth();
   const { rooms, boxes, items, loading } = useSpaceInventoryContext();
 
@@ -41,12 +42,18 @@ export default function RoomsPlaceholderScreen() {
           Room creation, renaming, and room-by-room box management arrive in Phase 4. Use Agent Keys in the header to issue or revoke bxw_live_ tokens now.
         </Text>
         <View style={styles.linksRow}>
-          <Link href="/overview" asChild>
-            <Button label="Open Overview" variant="secondary" size="sm" />
-          </Link>
-          <Link href="/search" asChild>
-            <Button label="Open Search" variant="secondary" size="sm" />
-          </Link>
+          <Button
+            label="Open Overview"
+            variant="secondary"
+            size="sm"
+            onPress={() => router.push("/overview")}
+          />
+          <Button
+            label="Open Search"
+            variant="secondary"
+            size="sm"
+            onPress={() => router.push("/search")}
+          />
         </View>
       </View>
     </View>

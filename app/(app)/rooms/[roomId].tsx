@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Badge, Button } from "../../../src/components";
@@ -6,6 +6,7 @@ import { RADII, SPACING, TYPOGRAPHY, useTheme } from "../../../src/theme/ThemeCo
 
 export default function RoomPlaceholderScreen() {
   const { palette } = useTheme();
+  const router = useRouter();
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
   const resolvedRoomId = Array.isArray(roomId) ? roomId[0] : roomId;
 
@@ -30,9 +31,12 @@ export default function RoomPlaceholderScreen() {
           Room boxes sorted by serial number and box creation controls will be wired here in Phase 4.
         </Text>
         <View style={styles.actions}>
-          <Link href="/" asChild>
-            <Button label="Back to Rooms" variant="secondary" size="sm" />
-          </Link>
+          <Button
+            label="Back to Rooms"
+            variant="secondary"
+            size="sm"
+            onPress={() => router.push("/")}
+          />
         </View>
       </View>
     </View>

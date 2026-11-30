@@ -1,4 +1,4 @@
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../src/components";
@@ -6,6 +6,7 @@ import { RADII, SPACING, TYPOGRAPHY, useTheme } from "../src/theme/ThemeContext"
 
 export default function NotFoundScreen() {
   const { palette } = useTheme();
+  const router = useRouter();
 
   return (
     <View style={[styles.page, { backgroundColor: palette.canvas }]}>
@@ -19,9 +20,7 @@ export default function NotFoundScreen() {
         <Text style={[TYPOGRAPHY.bodyPrimary, { color: palette.textSecondary }]}>
           The requested Boxwise route does not exist.
         </Text>
-        <Link href="/" asChild>
-          <Button label="Go to Rooms" variant="primary" />
-        </Link>
+        <Button label="Go to Rooms" variant="primary" onPress={() => router.replace("/")} />
       </View>
     </View>
   );

@@ -17,6 +17,7 @@
     "web:export": "npx expo export --platform web",
     "test": "node --import tsx --test tests/*.test.ts",
     "e2e": "PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npm run functions:build && PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npx firebase-tools emulators:exec --project demo-boxwise --only auth,firestore,functions \"node scripts/e2e-agent-move.mjs\"",
+    "e2e:auth": "PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npm run functions:build && npx expo export --platform web && PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npx firebase-tools emulators:exec --project demo-boxwise --only auth,firestore,functions,hosting \"node scripts/e2e-auth-flow.mjs\"",
     "test:e2e": "npm run e2e"
   },
   "dependencies": {
