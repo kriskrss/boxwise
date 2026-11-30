@@ -1,3 +1,4 @@
+export { AgentTokensModal, type AgentTokensModalProps } from "./AgentTokensModal";
 export { Badge, type BadgeProps, type BadgeVariant } from "./Badge";
 export { BoxDensityTile, type BoxDensityTileProps } from "./BoxDensityTile";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
