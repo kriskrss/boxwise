@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Boxwise",
+    "slug": "boxwise",
+    "scheme": "boxwise",
+    "version": "0.1.0",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "ios": {
+      "bundleIdentifier": "com.boxwise.app"
+    },
+    "android": {
+      "package": "com.boxwise.app"
+    }
+  }
+}

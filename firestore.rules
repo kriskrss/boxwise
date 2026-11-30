@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isSpaceMember(spaceId) {
+      return isSignedIn() &&
+        request.auth.uid in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberUids;
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false; // Managed via Cloud Functions API
+    }
+
+    match /spaces/{spaceId} {
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow write: if false;
+
+      match /{subcollection}/{docId} {
+        allow read: if isSpaceMember(spaceId) && subcollection in ['rooms', 'boxes', 'items'];
+        allow write: if false; // All mutations go through /api/v1 transactions
+      }
+    }
+
+    match /agentTokens/{tokenHash} {
+      allow read, write: if false; // Server-only (Admin SDK)
+    }
+  }
+}

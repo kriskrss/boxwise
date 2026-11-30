@@ -1,12 +1,20 @@
-# Gradle / Android Studio
-.gradle/
-local.properties
-.idea/
-*.iml
+# Dependencies & build outputs
+node_modules/
+dist/
+.expo/
+functions/lib/
+*.tsbuildinfo
 
-# Build outputs
-build/
-app/build/
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Firebase & emulator logs
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+.firebase/
 
 # Misc
 .DS_Store
