@@ -8,15 +8,19 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit && npm --workspace functions run typecheck",
+    "functions:build": "npm --workspace functions run build",
     "openapi:generate": "tsx scripts/generate-openapi.ts",
     "openapi:check": "tsx scripts/generate-openapi.ts --check",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "e2e": "PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npm run functions:build && PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npx firebase-tools emulators:exec --project demo-boxwise --only auth,firestore,functions \"node scripts/e2e-agent-move.mjs\"",
+    "test:e2e": "npm run e2e"
   },
   "dependencies": {
     "zod": "^4.6.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "firebase-tools": "^15.37.0",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "yaml": "^2.9.0"
