@@ -14,6 +14,7 @@ import { CONTROL_HEIGHT, FONT_FAMILIES, RADII, SPACING, TYPOGRAPHY, useTheme } f
 export interface WorkshopInputProps extends TextInputProps {
   label?: string;
   error?: string | null;
+  errorTestID?: string;
   helperText?: string;
   containerStyle?: StyleProp<ViewStyle>;
 }
@@ -24,6 +25,7 @@ export const WorkshopInput = forwardRef<WorkshopInputRef, WorkshopInputProps>(fu
   {
     label,
     error,
+    errorTestID,
     helperText,
     containerStyle,
     style,
@@ -77,7 +79,10 @@ export const WorkshopInput = forwardRef<WorkshopInputRef, WorkshopInputProps>(fu
         {...rest}
       />
       {error ? (
-        <Text style={[TYPOGRAPHY.bodySecondary, styles.message, { color: palette.danger }]}>
+        <Text
+          testID={errorTestID}
+          style={[TYPOGRAPHY.bodySecondary, styles.message, { color: palette.danger }]}
+        >
           {error}
         </Text>
       ) : helperText ? (
