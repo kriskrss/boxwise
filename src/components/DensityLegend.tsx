@@ -2,19 +2,23 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { RADII, SPACING, TYPOGRAPHY, useTheme } from "../theme/ThemeContext";
 
-const LEGEND_ITEMS = [
-  { tier: 0 as const, label: "Tier 0 · 0 items" },
-  { tier: 1 as const, label: "Tier 1 · 1–4" },
-  { tier: 2 as const, label: "Tier 2 · 5–11" },
-  { tier: 3 as const, label: "Tier 3 · 12+" },
-] as const;
+export interface DensityLegendProps {
+  denseThreshold?: number;
+}
 
-export function DensityLegend() {
+export function DensityLegend({ denseThreshold = 12 }: DensityLegendProps) {
   const { palette } = useTheme();
+  const threshold = Math.max(12, Math.floor(denseThreshold));
+  const legendItems = [
+    { tier: 0 as const, label: "Tier 0 · 0 items" },
+    { tier: 1 as const, label: "Tier 1 · 1–4" },
+    { tier: 2 as const, label: `Tier 2 · 5–${threshold - 1}` },
+    { tier: 3 as const, label: `Tier 3 · ${threshold}+` },
+  ] as const;
 
   return (
     <View style={styles.row}>
-      {LEGEND_ITEMS.map(({ tier, label }) => {
+      {legendItems.map(({ tier, label }) => {
         const tokens = palette.density[`tier${tier}`];
         return (
           <View

@@ -20,6 +20,13 @@ const PIP_COUNT: Record<DensityTier, number> = {
   3: 3,
 };
 
+const TIER_LABEL: Record<DensityTier, string> = {
+  0: "Empty",
+  1: "Light",
+  2: "Medium",
+  3: "Dense",
+};
+
 export function BoxDensityTile({
   serialNumber,
   itemCount,
@@ -86,7 +93,7 @@ export function BoxDensityTile({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Box ${formatBoxSerial(serialNumber)}${label ? `, ${label}` : ""}, ${countText}`}
+      accessibilityLabel={`Box ${formatBoxSerial(serialNumber)}${label ? `, ${label}` : ""}, ${countText}, ${TIER_LABEL[tier]}`}
       onPress={onPress}
       testID={testID}
     >

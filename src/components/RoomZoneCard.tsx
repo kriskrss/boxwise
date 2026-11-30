@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { RADII, SPACING, TYPOGRAPHY, useTheme } from "../theme/ThemeContext";
 
 export interface RoomZoneCardProps {
@@ -9,6 +9,9 @@ export interface RoomZoneCardProps {
   /** Ratio in [0, 1] for proportional horizontal allocation bar. */
   allocationRatio?: number;
   onPressHeader?: () => void;
+  headerTestID?: string;
+  allocationBarTestID?: string;
+  style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
   testID?: string;
 }
@@ -19,6 +22,9 @@ export function RoomZoneCard({
   itemCount,
   allocationRatio = 0,
   onPressHeader,
+  headerTestID,
+  allocationBarTestID,
+  style,
   children,
   testID,
 }: RoomZoneCardProps) {
@@ -46,6 +52,7 @@ export function RoomZoneCard({
           backgroundColor: palette.surface,
           borderColor: palette.border,
         },
+        style,
       ]}
     >
       {onPressHeader ? (
@@ -53,6 +60,7 @@ export function RoomZoneCard({
           accessibilityRole="button"
           accessibilityLabel={`Open room ${name}, ${metaText}`}
           onPress={onPressHeader}
+          testID={headerTestID}
         >
           {headerInner}
         </Pressable>
@@ -62,6 +70,7 @@ export function RoomZoneCard({
 
       <View style={[styles.allocTrack, { backgroundColor: palette.inset }]}>
         <View
+          testID={allocationBarTestID}
           style={[
             styles.allocFill,
             {
