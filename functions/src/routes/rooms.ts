@@ -1,4 +1,4 @@
-import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
 import {
   CreateRoomRequestSchema,
   DeleteResponseSchema,
@@ -8,7 +8,9 @@ import {
   RoomResponseSchema,
   UpdateRoomRequestSchema,
 } from "../../../shared/schemas";
-import { AUTH_SECURITY, errorResponse, stubHandler } from "./helpers";
+import type { BoxwiseApp } from "../middleware/auth";
+import type { InventoryService } from "../services/inventory";
+import { AUTH_SECURITY, errorResponse } from "./helpers";
 
 const RoomIdParamsSchema = z.object({
   roomId: EntityIdSchema,
@@ -116,10 +118,39 @@ export const listRoomBoxesRoute = createRoute({
   },
 });
 
-export function registerRoomRoutes(app: OpenAPIHono) {
-  app.openapi(listRoomsRoute, stubHandler());
-  app.openapi(createRoomRoute, stubHandler());
-  app.openapi(updateRoomRoute, stubHandler());
-  app.openapi(deleteRoomRoute, stubHandler());
-  app.openapi(listRoomBoxesRoute, stubHandler());
+export function registerRoomRoutes(app: BoxwiseApp, inventoryService: InventoryService) {
+  app.openapi(listRoomsRoute, async (c) => {
+    const auth = c.get("auth");
+    const result = await inventoryService.listRooms(auth.spaceId);
+    return c.json(result, 200);
+  });
+
+  app.openapi(createRoomRoute, async (c) => {
+    const auth = c.get("auth");
+    const body = c.req.valid("json");
+    const result = await inventoryService.createRoom(auth.spaceId, body);
+    return c.json(result, 201);
+  });
+
+  app.openapi(updateRoomRoute, async (c) => {
+    const auth = c.get("auth");
+    const { roomId } = c.req.valid("param");
+    const body = c.req.valid("json");
+    const result = await inventoryService.updateRoom(auth.spaceId, roomId, body);
+    return c.json(result, 200);
+  });
+
+  app.openapi(deleteRoomRoute, async (c) => {
+    const auth = c.get("auth");
+    const { roomId } = c.req.valid("param");
+    const result = await inventoryService.deleteRoom(auth.spaceId, roomId);
+    return c.json(result, 200);
+  });
+
+  app.openapi(listRoomBoxesRoute, async (c) => {
+    const auth = c.get("auth");
+    const { roomId } = c.req.valid("param");
+    const result = await inventoryService.listRoomBoxes(auth.spaceId, roomId);
+    return c.json(result, 200);
+  });
 }

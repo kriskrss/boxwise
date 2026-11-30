@@ -145,7 +145,6 @@ export const ErrorCodeSchema = z.enum([
   "BOX_NOT_EMPTY",
   "RATE_LIMITED",
   "INTERNAL_ERROR",
-  "NOT_IMPLEMENTED",
 ]);
 
 export const AmbiguousItemCandidateSchema = z.object({

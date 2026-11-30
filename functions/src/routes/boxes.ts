@@ -1,4 +1,4 @@
-import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
 import {
   BoxDetailResponseSchema,
   BoxItemsResponseSchema,
@@ -12,7 +12,9 @@ import {
   ListBoxesResponseSchema,
   UpdateBoxRequestSchema,
 } from "../../../shared/schemas";
-import { AUTH_SECURITY, errorResponse, stubHandler } from "./helpers";
+import type { BoxwiseApp } from "../middleware/auth";
+import type { InventoryService } from "../services/inventory";
+import { AUTH_SECURITY, errorResponse } from "./helpers";
 
 const SerialParamsSchema = z.object({
   serialNumber: BoxSerialParamSchema,
@@ -189,14 +191,63 @@ export const deleteBoxRoute = createRoute({
   },
 });
 
-export function registerBoxRoutes(app: OpenAPIHono) {
-  app.openapi(listBoxesRoute, stubHandler());
-  app.openapi(createBoxRoute, stubHandler());
+export function registerBoxRoutes(app: BoxwiseApp, inventoryService: InventoryService) {
+  app.openapi(listBoxesRoute, async (c) => {
+    const auth = c.get("auth");
+    const query = c.req.valid("query");
+    const result = await inventoryService.listBoxes(auth.spaceId, query);
+    return c.json(result, 200);
+  });
+
+  app.openapi(createBoxRoute, async (c) => {
+    const auth = c.get("auth");
+    const body = c.req.valid("json");
+    const result = await inventoryService.createBox(auth.spaceId, body);
+    return c.json(result, 201);
+  });
+
   // Register /by-serial/* before /{boxId} so static segment takes precedence
-  app.openapi(getBoxBySerialRoute, stubHandler());
-  app.openapi(getBoxItemsBySerialRoute, stubHandler());
-  app.openapi(getBoxByIdRoute, stubHandler());
-  app.openapi(getBoxItemsByIdRoute, stubHandler());
-  app.openapi(updateBoxRoute, stubHandler());
-  app.openapi(deleteBoxRoute, stubHandler());
+  app.openapi(getBoxBySerialRoute, async (c) => {
+    const auth = c.get("auth");
+    const { serialNumber } = c.req.valid("param");
+    const result = await inventoryService.getBoxBySerial(auth.spaceId, serialNumber);
+    return c.json(result, 200);
+  });
+
+  app.openapi(getBoxItemsBySerialRoute, async (c) => {
+    const auth = c.get("auth");
+    const { serialNumber } = c.req.valid("param");
+    const result = await inventoryService.getBoxItemsBySerial(auth.spaceId, serialNumber);
+    return c.json(result, 200);
+  });
+
+  app.openapi(getBoxByIdRoute, async (c) => {
+    const auth = c.get("auth");
+    const { boxId } = c.req.valid("param");
+    const result = await inventoryService.getBoxById(auth.spaceId, boxId);
+    return c.json(result, 200);
+  });
+
+  app.openapi(getBoxItemsByIdRoute, async (c) => {
+    const auth = c.get("auth");
+    const { boxId } = c.req.valid("param");
+    const result = await inventoryService.getBoxItemsById(auth.spaceId, boxId);
+    return c.json(result, 200);
+  });
+
+  app.openapi(updateBoxRoute, async (c) => {
+    const auth = c.get("auth");
+    const { boxId } = c.req.valid("param");
+    const body = c.req.valid("json");
+    const result = await inventoryService.updateBox(auth.spaceId, boxId, body);
+    return c.json(result, 200);
+  });
+
+  app.openapi(deleteBoxRoute, async (c) => {
+    const auth = c.get("auth");
+    const { boxId } = c.req.valid("param");
+    const { force } = c.req.valid("query");
+    const result = await inventoryService.deleteBox(auth.spaceId, boxId, force === "true");
+    return c.json(result, 200);
+  });
 }

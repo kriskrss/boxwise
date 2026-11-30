@@ -1,6 +1,8 @@
-import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
 import { OverviewResponseSchema } from "../../../shared/schemas";
-import { AUTH_SECURITY, errorResponse, stubHandler } from "./helpers";
+import type { BoxwiseApp } from "../middleware/auth";
+import type { InventoryService } from "../services/inventory";
+import { AUTH_SECURITY, errorResponse } from "./helpers";
 
 export const getOverviewRoute = createRoute({
   method: "get",
@@ -22,6 +24,10 @@ export const getOverviewRoute = createRoute({
   },
 });
 
-export function registerOverviewRoutes(app: OpenAPIHono) {
-  app.openapi(getOverviewRoute, stubHandler());
+export function registerOverviewRoutes(app: BoxwiseApp, inventoryService: InventoryService) {
+  app.openapi(getOverviewRoute, async (c) => {
+    const auth = c.get("auth");
+    const overview = await inventoryService.getOverview(auth.spaceId);
+    return c.json(overview, 200);
+  });
 }
