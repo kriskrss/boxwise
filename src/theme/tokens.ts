@@ -1,0 +1,75 @@
+// Boxwise — Design Scheme 1: "Warm Workshop" (Kraft Amber & Blueprint Slate)
+// Content font: Play (mandatory). Title font: Space Grotesk (titles / room headers only).
+
+export const warmWorkshopTheme = {
+  fonts: {
+    content: "'Play', sans-serif",
+    title: "'Space Grotesk', sans-serif",
+    weights: { regular: 400, bold: 700, titleSemiBold: 600, titleBold: 700 },
+    scale: {
+      display:      { size: "32px", weight: 700, lineHeight: "38px", letterSpacing: "-0.02em", font: "title" },
+      roomHeading:  { size: "22px", weight: 600, lineHeight: "28px", letterSpacing: "-0.02em", font: "title" },
+      sectionSubhead:{ size: "16px", weight: 700, lineHeight: "22px", letterSpacing: "0", font: "content" },
+      bodyPrimary:  { size: "15px", weight: 400, lineHeight: "22px", letterSpacing: "0", font: "content" },
+      bodySecondary:{ size: "13px", weight: 400, lineHeight: "19px", letterSpacing: "0", font: "content" },
+      serialBadge:  { size: "17px", weight: 700, lineHeight: "20px", letterSpacing: "0", font: "content" },
+      microCaption: { size: "11px", weight: 400, lineHeight: "15px", letterSpacing: "0.02em", font: "content" },
+    },
+  },
+  radii: { card: "12px", boxTile: "10px", button: "8px", input: "8px" },
+  spacing: { xs: "4px", sm: "8px", md: "12px", lg: "16px", xl: "24px", xxl: "32px" },
+  controlHeight: { desktop: "40px", touch: "44px" },
+  focusRing: "2px solid #2B5B6C",
+  light: {
+    canvas: "#F6F3EC",
+    surface: "#FFFFFF",
+    inset: "#EFEAE0",
+    border: "#DDD5C7",
+    borderHover: "#B8AC99",
+    primary: "#D97724",
+    primaryHover: "#C06518",
+    onPrimary: "#FFFFFF",
+    accent: "#2B5B6C",
+    accentTint: "#E4EEF2",
+    textPrimary: "#182026",
+    textSecondary: "#52606B",
+    textMuted: "#7C8B96",
+    danger: "#C93B2B",
+    success: "#237A4B",
+    warning: "#B86E00",
+    density: {
+      tier0: { fill: "#EFEAE0", border: "#C5B9A5", text: "#7C8B96", dashed: true },
+      tier1: { fill: "#FDF1E2", border: "#F0C89B", text: "#7A3E0A", dashed: false },
+      tier2: { fill: "#F8D5AE", border: "#E5A15C", text: "#592B04", dashed: false },
+      tier3: { fill: "#D97724", border: "#B35C12", text: "#FFFFFF", dashed: false },
+    },
+  },
+  dark: {
+    canvas: "#13161A",
+    surface: "#1C2127",
+    inset: "#161A1F",
+    border: "#2C343E",
+    borderHover: "#43505F",
+    primary: "#F08C3A",
+    primaryHover: "#F5A05B",
+    onPrimary: "#13161A",
+    accent: "#63ADC2",
+    accentTint: "#1E323B",
+    focusRing: "2px solid #63ADC2",
+    textPrimary: "#F3F1EC",
+    textSecondary: "#A5B0BA",
+    textMuted: "#6E7B87",
+    danger: "#F06A5B",
+    success: "#4CC38A",
+    warning: "#F5B14C",
+    density: {
+      tier0: { fill: "transparent", border: "#36404C", text: "#6E7B87", dashed: true },
+      tier1: { fill: "#2A211B", border: "#543B24", text: "#F5C99B", dashed: false },
+      tier2: { fill: "#4A3019", border: "#8C531E", text: "#FFE1C2", dashed: false },
+      tier3: { fill: "#D97724", border: "#F29F4B", text: "#FFFFFF", dashed: false },
+    },
+  },
+} as const;
+
+export type WarmWorkshopTheme = typeof warmWorkshopTheme;
+export default warmWorkshopTheme;
