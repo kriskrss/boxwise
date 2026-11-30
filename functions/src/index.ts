@@ -1,17 +1,15 @@
 import { onRequest } from "firebase-functions/v2/https";
 import { createApp } from "./app";
+import { API_FUNCTION_OPTIONS } from "./config";
 
 export { createApp, getOpenApiDocument, getOpenApiYaml } from "./app";
+export { API_FUNCTION_OPTIONS } from "./config";
 
 const app = createApp();
 
 export const api = onRequest(
   {
-    region: "us-central1",
-    minInstances: 0,
-    maxInstances: 5,
-    memory: "256MiB",
-    timeoutSeconds: 15,
+    ...API_FUNCTION_OPTIONS,
   },
   async (req, res) => {
     const protocol =

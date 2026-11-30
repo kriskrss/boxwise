@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, type Timestamp } from "firebase/firestore";
 import type { Box, Item, Room } from "../../shared/types";
-import { db } from "../lib/firebase";
+import { db, firebaseConfigError } from "../lib/firebase";
 
 export interface SpaceInventoryState {
   rooms: Room[];
@@ -29,6 +29,15 @@ export function useSpaceInventory(spaceId: string | null): SpaceInventoryState {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!db) {
+      setRooms([]);
+      setBoxes([]);
+      setItems([]);
+      setLoadedFlags({ rooms: false, boxes: false, items: false });
+      setError(firebaseConfigError ?? "Firebase Firestore is not configured.");
+      return;
+    }
+
     if (!spaceId) {
       setRooms([]);
       setBoxes([]);

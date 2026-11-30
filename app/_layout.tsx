@@ -12,6 +12,7 @@ import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Button } from "../src/components";
 import { AuthProvider, useAuth } from "../src/hooks/useAuth";
+import { firebaseConfigError } from "../src/lib/firebase";
 import { SPACING, ThemeProvider, TYPOGRAPHY, useTheme } from "../src/theme/ThemeContext";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
@@ -23,15 +24,17 @@ function FullScreenStatus({
   error,
   onRetry,
   onSignOut,
+  testID,
 }: {
   message: string;
   error?: string | null;
   onRetry?: () => void;
   onSignOut?: () => void;
+  testID?: string;
 }) {
   const { palette } = useTheme();
   return (
-    <View style={[styles.statusScreen, { backgroundColor: palette.canvas }]}>
+    <View testID={testID} style={[styles.statusScreen, { backgroundColor: palette.canvas }]}>
       <Image
         source={require("../assets/splash-icon.png")}
         style={styles.statusLogo}
@@ -92,7 +95,15 @@ function AuthGate() {
   }, [navigationReady, loading, user, space, isPublicAuthRoute, isSignInRoute, router]);
 
   let content: React.ReactNode;
-  if (loading) {
+  if (firebaseConfigError) {
+    content = (
+      <FullScreenStatus
+        message="Firebase configuration required"
+        error={firebaseConfigError}
+        testID="firebase-config-error"
+      />
+    );
+  } else if (loading) {
     content = <FullScreenStatus message="Checking session…" />;
   } else if (!user && !isPublicAuthRoute) {
     content = <FullScreenStatus message="Redirecting to sign-in…" />;

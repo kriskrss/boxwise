@@ -9,7 +9,12 @@ import {
 } from "firebase/auth";
 import type { Space } from "../../shared/types";
 import { boxwiseApi } from "../lib/api";
-import { auth, getSignInActionUrl, isEmulatorMode } from "../lib/firebase";
+import {
+  auth,
+  firebaseConfigError,
+  getSignInActionUrl,
+  isEmulatorMode,
+} from "../lib/firebase";
 import { getStorageItem, removeStorageItem, setStorageItem } from "../lib/storage";
 
 export const EMAIL_FOR_SIGN_IN_KEY = "boxwise.emailForSignIn";
@@ -71,6 +76,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!auth) {
+      setUser(null);
+      setSpace(null);
+      setLoading(false);
+      setBootstrapping(false);
+      setBootstrapError(firebaseConfigError);
+      return;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setLoading(false);
@@ -92,6 +106,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const getIdToken = useCallback(
     async (forceRefresh = false) => {
+      if (!auth) {
+        throw new Error(firebaseConfigError ?? "Firebase Auth is not configured.");
+      }
       const current = auth.currentUser ?? user;
       if (!current) {
         throw new Error("No authenticated user session.");
@@ -102,6 +119,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const sendSignInLink = useCallback(async (email: string) => {
+    if (!auth) {
+      throw new Error(firebaseConfigError ?? "Firebase Auth is not configured.");
+    }
     const normalized = email.trim().toLowerCase();
     await sendSignInLinkToEmail(auth, normalized, {
       url: getSignInActionUrl(),
@@ -113,12 +133,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const getStoredSignInEmail = useCallback(() => getStorageItem(EMAIL_FOR_SIGN_IN_KEY), []);
 
   const isEmailSignInLinkUrl = useCallback(
-    (href: string) => isSignInWithEmailLink(auth, href),
+    (href: string) => (auth ? isSignInWithEmailLink(auth, href) : false),
     [],
   );
 
   const completeSignInLink = useCallback(
     async (email: string, href: string): Promise<Space> => {
+      if (!auth) {
+        throw new Error(firebaseConfigError ?? "Firebase Auth is not configured.");
+      }
       const normalized = email.trim().toLowerCase();
       const credential = await signInWithEmailLink(auth, normalized, href);
       await removeStorageItem(EMAIL_FOR_SIGN_IN_KEY);
@@ -129,13 +152,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const retryBootstrap = useCallback(async () => {
+    if (!auth) {
+      return;
+    }
     const current = auth.currentUser ?? user;
     if (!current) return;
     await ensureBootstrapped(current);
   }, [ensureBootstrapped, user]);
 
   const signOut = useCallback(async () => {
-    await firebaseSignOut(auth);
+    if (auth) {
+      await firebaseSignOut(auth);
+    }
     setUser(null);
     setSpace(null);
     setBootstrapError(null);
