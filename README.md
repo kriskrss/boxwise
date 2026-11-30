@@ -21,7 +21,9 @@ Home storage, organized — a single-codebase Expo / React Native (TypeScript) a
 ```bash
 npm install
 npm run typecheck         # Typecheck root workspace and functions/
-npm test                  # Run schema, fuzzy matcher, and OpenAPI drift tests
+npm run functions:build   # Bundle Cloud Functions into functions/lib/index.js
+npm test                  # Run schema, fuzzy matcher, API logic, and OpenAPI drift tests
+npm run e2e               # Run E2E move proof against local Firebase Emulators (requires Java 21)
 npm run openapi:generate  # Regenerate openapi/boxwise-v1.openapi.yaml
 npm run openapi:check     # Verify openapi/boxwise-v1.openapi.yaml is up to date
 ```

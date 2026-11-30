@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createApp, getOpenApiDocument, getOpenApiYaml } from "../functions/src/app";
+import type { BearerVerifier } from "../functions/src/middleware/auth";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OPENAPI_YAML_PATH = resolve(__dirname, "../openapi/boxwise-v1.openapi.yaml");
@@ -56,7 +57,7 @@ describe("D6-D8 OpenAPI contract & drift check", () => {
     }
   });
 
-  it("serves live /api/v1/openapi.json and /api/docs", async () => {
+  it("serves live /api/v1/openapi.json and /api/docs without requiring auth", async () => {
     const app = createApp();
 
     const specRes = await app.request("/api/v1/openapi.json");
@@ -71,18 +72,18 @@ describe("D6-D8 OpenAPI contract & drift check", () => {
     assert.ok(docsHtml.includes("@scalar/api-reference"));
   });
 
-  it("returns 501 NOT_IMPLEMENTED stubs for valid requests and 400 VALIDATION_ERROR for invalid payloads", async () => {
-    const app = createApp();
+  it("enforces 401 UNAUTHORIZED, 400 VALIDATION_ERROR, and 403 FORBIDDEN_FOR_AGENT_TOKEN", async () => {
+    const unauthApp = createApp();
 
-    const overviewRes = await app.request("/api/v1/overview");
-    assert.equal(overviewRes.status, 501);
+    const overviewRes = await unauthApp.request("/api/v1/overview");
+    assert.equal(overviewRes.status, 401);
     const overviewBody = (await overviewRes.json()) as { error: { code: string } };
-    assert.equal(overviewBody.error.code, "NOT_IMPLEMENTED");
+    assert.equal(overviewBody.error.code, "UNAUTHORIZED");
 
-    const bySerialRes = await app.request("/api/v1/boxes/by-serial/3");
-    assert.equal(bySerialRes.status, 501);
+    const bySerialRes = await unauthApp.request("/api/v1/boxes/by-serial/3");
+    assert.equal(bySerialRes.status, 401);
 
-    const validMoveRes = await app.request("/api/v1/items/move", {
+    const unauthMoveRes = await unauthApp.request("/api/v1/items/move", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -91,11 +92,23 @@ describe("D6-D8 OpenAPI contract & drift check", () => {
         itemQuery: "camping stove",
       }),
     });
-    assert.equal(validMoveRes.status, 501);
+    assert.equal(unauthMoveRes.status, 401);
 
-    const sameSerialMoveRes = await app.request("/api/v1/items/move", {
+    const mockAgentVerifier: BearerVerifier = async () => ({
+      actorType: "agent",
+      uid: "uid_test",
+      spaceId: "uid_test",
+      tokenId: "tok_test",
+      scopes: ["inventory:read", "inventory:write"],
+    });
+    const authedApp = createApp({ verifyBearer: mockAgentVerifier });
+
+    const sameSerialMoveRes = await authedApp.request("/api/v1/items/move", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        Authorization: "Bearer bxw_live_mock",
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify({
         fromSerialNumber: 3,
         toSerialNumber: 3,
@@ -106,9 +119,30 @@ describe("D6-D8 OpenAPI contract & drift check", () => {
     const validationBody = (await sameSerialMoveRes.json()) as { error: { code: string } };
     assert.equal(validationBody.error.code, "VALIDATION_ERROR");
 
-    const badSerialParamRes = await app.request("/api/v1/boxes/by-serial/0");
+    const badSerialParamRes = await authedApp.request("/api/v1/boxes/by-serial/0", {
+      headers: { Authorization: "Bearer bxw_live_mock" },
+    });
     assert.equal(badSerialParamRes.status, 400);
     const badSerialBody = (await badSerialParamRes.json()) as { error: { code: string } };
     assert.equal(badSerialBody.error.code, "VALIDATION_ERROR");
+
+    for (const [method, path, body] of [
+      ["GET", "/api/v1/auth/tokens", undefined],
+      ["POST", "/api/v1/auth/tokens", JSON.stringify({ name: "JARVIS" })],
+      ["DELETE", "/api/v1/auth/tokens/tok_123", undefined],
+      ["POST", "/api/v1/space/bootstrap", JSON.stringify({})],
+    ] as const) {
+      const res = await authedApp.request(path, {
+        method,
+        headers: {
+          Authorization: "Bearer bxw_live_mock",
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(body ? { body } : {}),
+      });
+      assert.equal(res.status, 403, `Expected 403 for agent token on ${method} ${path}`);
+      const err = (await res.json()) as { error: { code: string } };
+      assert.equal(err.error.code, "FORBIDDEN_FOR_AGENT_TOKEN");
+    }
   });
 });
