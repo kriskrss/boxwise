@@ -1,3 +1,4 @@
+import { searchItemsFuzzy } from "../../shared/fuzzy";
 import { MAX_BOX_SERIAL, MIN_BOX_SERIAL, type Box, type ErrorCode, type Item, type Room } from "../../shared/types";
 
 export interface RoomSummaryEntry {
@@ -107,6 +108,46 @@ export function buildInventoryIndexes(
     roomSummaries,
     p90BoxItemCount,
   };
+}
+
+export interface ClientSearchResult {
+  item: Item;
+  box: Box;
+  room: Room;
+  score: number;
+  matchedTokens: string[];
+}
+
+/**
+ * Runs shared fuzzy search (D12) in-memory against already-subscribed space inventory
+ * with zero extra Firestore reads.
+ */
+export function searchSpaceInventory(
+  indexes: InventoryIndexes,
+  items: readonly Item[],
+  query: string,
+  limit = 50,
+): ClientSearchResult[] {
+  const trimmed = query.trim();
+  if (trimmed.length === 0) {
+    return [];
+  }
+  const hits = searchItemsFuzzy(items, trimmed, { limit });
+  const results: ClientSearchResult[] = [];
+  for (const hit of hits) {
+    const box = indexes.boxById.get(hit.item.boxId);
+    if (!box) continue;
+    const room = indexes.roomById.get(box.roomId);
+    if (!room) continue;
+    results.push({
+      item: hit.item,
+      box,
+      room,
+      score: hit.score,
+      matchedTokens: hit.matchedTokens,
+    });
+  }
+  return results;
 }
 
 const SERIAL_INPUT_ERROR = `Enter a whole box number between ${MIN_BOX_SERIAL} and ${MAX_BOX_SERIAL}.`;
