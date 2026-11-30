@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { forwardRef, useState } from "react";
 import {
   Platform,
   StyleSheet,
@@ -18,17 +18,22 @@ export interface WorkshopInputProps extends TextInputProps {
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-export function WorkshopInput({
-  label,
-  error,
-  helperText,
-  containerStyle,
-  style,
-  editable = true,
-  onFocus,
-  onBlur,
-  ...rest
-}: WorkshopInputProps) {
+export type WorkshopInputRef = React.ComponentRef<typeof RNTextInput>;
+
+export const WorkshopInput = forwardRef<WorkshopInputRef, WorkshopInputProps>(function WorkshopInput(
+  {
+    label,
+    error,
+    helperText,
+    containerStyle,
+    style,
+    editable = true,
+    onFocus,
+    onBlur,
+    ...rest
+  },
+  ref,
+) {
   const { palette, focusColor } = useTheme();
   const [focused, setFocused] = useState(false);
 
@@ -46,6 +51,7 @@ export function WorkshopInput({
         </Text>
       ) : null}
       <RNTextInput
+        ref={ref}
         editable={editable}
         placeholderTextColor={palette.textMuted}
         onFocus={(e) => {
@@ -81,7 +87,9 @@ export function WorkshopInput({
       ) : null}
     </View>
   );
-}
+});
+
+WorkshopInput.displayName = "WorkshopInput";
 
 const styles = StyleSheet.create({
   container: {
