@@ -5,8 +5,6 @@ import os from "node:os";
 import path from "node:path";
 
 const HOSTING_ORIGIN = "http://127.0.0.1:5050";
-const AUTH_EMULATOR_ORIGIN = "http://127.0.0.1:9099";
-const PROJECT_ID = "demo-boxwise";
 const TEST_EMAIL = "owner@boxwise.test";
 const CHROME_BIN = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -193,7 +191,7 @@ async function fillInputTestId(cdp, testId, value) {
 }
 
 async function verifySpaDeepLinks() {
-  for (const route of ["/", "/sign-in", "/auth/callback", "/overview", "/search", "/rooms/test", "/boxes/3"]) {
+  for (const route of ["/", "/sign-in", "/overview", "/search", "/rooms/test", "/boxes/3"]) {
     const res = await fetch(`${HOSTING_ORIGIN}${route}`);
     assert.equal(res.status, 200, `Expected HTTP 200 for SPA route ${route}, got ${res.status}`);
     const html = await res.text();
@@ -202,25 +200,8 @@ async function verifySpaDeepLinks() {
   console.log("[1] Verified HTTP 200 SPA deep-link rewrites across all routes");
 }
 
-async function fetchEmulatorOobLink(email) {
-  return waitFor(
-    async () => {
-      const res = await fetch(
-        `${AUTH_EMULATOR_ORIGIN}/emulator/v1/projects/${PROJECT_ID}/oobCodes`,
-      );
-      if (!res.ok) return null;
-      const data = await res.json();
-      const codes = (data.oobCodes || []).filter(
-        (c) => c.email === email && c.requestType === "EMAIL_SIGNIN",
-      );
-      return codes.length > 0 ? codes[codes.length - 1].oobLink : null;
-    },
-    { timeoutMs: 15000, intervalMs: 250, label: "Auth Emulator oobCode link" },
-  );
-}
-
 async function main() {
-  console.log("Starting Boxwise Phase 3 Auth, Theme & Agent Keys E2E verification...");
+  console.log("Starting Boxwise Google Auth, Theme & Agent Keys E2E verification...");
 
   await verifySpaDeepLinks();
 
@@ -229,14 +210,27 @@ async function main() {
   try {
     await cdp.connect();
 
-    // 2. Load / unauthenticated -> redirects to /sign-in
+    // 2. Load / unauthenticated -> redirects to /sign-in; verify Google-only UI and stale /auth/callback redirect
     await cdp.navigate(`${HOSTING_ORIGIN}/`);
     await waitFor(
       () => cdp.evaluate(`window.location.pathname === "/sign-in"`),
       { label: "redirect to /sign-in" },
     );
-    await waitForSelector(cdp, '[data-testid="sign-in-email-input"]');
-    console.log("[2] Unauthenticated visitor redirected cleanly from / to /sign-in");
+    await waitForSelector(cdp, '[data-testid="google-sign-in-btn"]', "Sign in with Google button");
+    const legacyEmailPresent = await cdp.evaluate(
+      `Boolean(document.querySelector('[data-testid="sign-in-email-input"]')) || window.localStorage.getItem("boxwise.emailForSignIn") !== null`,
+    );
+    assert.equal(legacyEmailPresent, false, "Legacy email-link input and storage must be absent");
+
+    await cdp.navigate(`${HOSTING_ORIGIN}/auth/callback`);
+    await waitFor(
+      () =>
+        cdp.evaluate(
+          `window.location.pathname === "/sign-in" && Boolean(document.querySelector('[data-testid="google-sign-in-btn"]'))`,
+        ),
+      { label: "stale /auth/callback redirect to /sign-in" },
+    );
+    console.log("[2] Unauthenticated visitor redirected cleanly from / and stale /auth/callback to /sign-in");
 
     // 3. Theme toggle Light <-> Dark
     const initialTheme = await cdp.evaluate(`document.documentElement.getAttribute("data-theme")`);
@@ -257,30 +251,37 @@ async function main() {
     assert.equal(lightBg, "rgb(246, 243, 236)", `Expected Warm Workshop light canvas #F6F3EC, got ${lightBg}`);
     console.log(`[3] Verified Light/Dark theme toggle (initial=${initialTheme}, #F6F3EC <-> #13161A)`);
 
-    // 4. Request passwordless email sign-in link
-    await fillInputTestId(cdp, "sign-in-email-input", TEST_EMAIL);
-    await clickTestId(cdp, "send-sign-in-link-btn");
-    await waitForSelector(cdp, '[data-testid="check-your-email-state"]', "Check your email state");
-    const storedEmail = await cdp.evaluate(`window.localStorage.getItem("boxwise.emailForSignIn")`);
-    assert.equal(storedEmail, TEST_EMAIL);
-    console.log(`[4] Requested passwordless link for ${TEST_EMAIL} and persisted emailForSignIn`);
+    // 4. Simulate blocked popup (window.open = () => null) and verify popup-blocked recovery UI
+    await cdp.evaluate(`(() => {
+      window.__origOpen = window.open;
+      window.open = () => null;
+    })()`);
+    await clickTestId(cdp, "google-sign-in-btn");
+    await waitForSelector(cdp, '[data-testid="google-popup-blocked-state"]', "Popup blocked recovery state");
+    await waitForSelector(cdp, '[data-testid="google-redirect-fallback-btn"]', "Full-page redirect fallback button");
+    await waitForSelector(cdp, '[data-testid="google-retry-popup-btn"]', "Try popup again button");
+    await cdp.evaluate(`(() => {
+      if (window.__origOpen) {
+        window.open = window.__origOpen;
+        delete window.__origOpen;
+      }
+    })()`);
+    console.log("[4] Verified popup-blocked fallback UI renders cleanly when window.open returns null");
 
-    // 5. Retrieve oobLink from Auth Emulator inbox & complete sign-in via /auth/callback
-    const oobLink = await fetchEmulatorOobLink(TEST_EMAIL);
-    assert.ok(oobLink.includes("oobCode="), `Unexpected oobLink: ${oobLink}`);
-    await cdp.navigate(oobLink);
+    // 5. Complete offline Google sign-in via Auth Emulator credential -> space bootstrap -> /
+    await clickTestId(cdp, "emulator-google-sign-in-btn");
 
     await waitFor(
       () =>
         cdp.evaluate(
           `window.location.pathname === "/" && Boolean(document.querySelector('[data-testid="screen-rooms"]'))`,
         ),
-      { timeoutMs: 25000, label: "authenticated Rooms landing after /auth/callback & bootstrap" },
+      { timeoutMs: 25000, label: "authenticated Rooms landing after emulator Google sign-in & bootstrap" },
     );
     const roomsText = await cdp.evaluate(`document.body.innerText`);
     assert.ok(roomsText.includes(TEST_EMAIL), "Expected signed-in user email on Rooms screen");
     assert.ok(roomsText.includes("Space: Home"), "Expected bootstrapped 'Home' space");
-    console.log("[5] Completed Auth Emulator link -> /auth/callback -> space bootstrap -> landed on /");
+    console.log("[5] Completed emulator Google credential sign-in -> space bootstrap -> landed on /");
 
     // 6. Navigate to /overview, /search, /rooms/demo, /boxes/3 and verify session persistence on reload
     await clickTestId(cdp, "nav-overview");
@@ -368,7 +369,7 @@ async function main() {
       { label: "redirect to /sign-in after sign-out" },
     );
     await cdp.reload();
-    await waitForSelector(cdp, '[data-testid="sign-in-email-input"]', "sign-in screen after post-signout reload");
+    await waitForSelector(cdp, '[data-testid="google-sign-in-btn"]', "sign-in screen after post-signout reload");
     console.log("[8] Verified Sign out clears session and reload stays on /sign-in");
 
     assert.deepEqual(cdp.errors, [], `Unexpected browser errors: ${cdp.errors.join(" | ")}`);

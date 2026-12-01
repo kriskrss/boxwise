@@ -8,7 +8,7 @@ Exact ordered runbook to take Boxwise from local emulators to Firebase Hosting +
 
 1. **Create project**: Open [Firebase Console](https://console.firebase.google.com/) -> **Create a project** (e.g., `boxwise-home`), toggle **Google Analytics OFF**, and finish creation.
 2. **Enable Blaze + $1 safety alert**: Upgrade the project from Spark to **Blaze (pay-as-you-go)** (required by Google Cloud to deploy 2nd-Gen Cloud Functions) and set a **$1.00/month Billing Budget Alert** under **Google Cloud Billing -> Budgets & alerts**.
-3. **Enable Passwordless Email-Link Auth**: Open **Build -> Authentication -> Get started -> Sign-in method** -> select **Email/Password** -> toggle **Enable** ON **and** toggle **Email link (passwordless sign-in)** ON -> **Save**. Confirm `localhost`, `<project-id>.firebaseapp.com`, and `<project-id>.web.app` appear under **Authentication -> Settings -> Authorized domains**.
+3. **Enable Google Sign-In**: Open **Build -> Authentication -> Get started -> Sign-in method** -> select **Google** -> toggle **Enable** ON, set **Project public-facing name** to `Boxwise`, pick your **Project support email**, and click **Save** (leave **Email/Password** disabled, and never place an OAuth client secret in `.env`). Confirm `localhost`, `<project-id>.firebaseapp.com`, and `<project-id>.web.app` appear under **Authentication -> Settings -> Authorized domains**, and confirm **Link accounts that use the same email** is enabled under **Settings -> User account management**.
 4. **Create Firestore Database**: Open **Build -> Firestore Database -> Create database** -> **Standard edition**, location **`nam5` (or `us-central1`)**, start in **Production mode** (`firestore.rules` in this repo sets access rules on deploy).
 5. **Register Web App & authenticate CLI**:
    - In **Project Settings (gear icon) -> General -> Your apps**, click **`</>` (Web)**, name it `Boxwise Web`, check **Also set up Firebase Hosting**, and copy the `firebaseConfig` values.
@@ -54,10 +54,10 @@ Run from `/Users/test/workspace/github/boxwise` after Part 1 is complete:
 
 ## Part 3 — Production Smoke Test
 
-1. **Sign in via email link & mint an agent token**:
-   - Open `https://<project-id>.web.app`.
-   - Enter your email address, click **Send sign-in link**, open the email link on the same browser (or confirm email on `/auth/callback`), and verify landing on `/`.
-   - Click **Agent Keys** in the header -> mint a key (e.g., `JARVIS-Smoke` or `JARVIS`) and copy the one-time `bxw_live_...` token.
+1. **Sign in with Google & mint an agent token**:
+   - Open `https://<project-id>.web.app` in Chrome or Safari.
+   - Click **Sign in with Google**, choose your Google account in the popup, and verify landing on `/` (`Space: Home`) with your email shown in the header.
+   - Reload the page once to confirm the session persists, then click **Agent Keys** -> mint a key (e.g., `JARVIS-Smoke` or `JARVIS`) and copy the one-time `bxw_live_...` token.
 
 2. **Run the production smoke script**:
    - Optional read-only dry run first (`0` Firestore writes):

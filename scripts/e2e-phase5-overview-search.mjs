@@ -5,9 +5,6 @@ import os from "node:os";
 import path from "node:path";
 
 const HOSTING_ORIGIN = "http://127.0.0.1:5050";
-const AUTH_EMULATOR_ORIGIN = "http://127.0.0.1:9099";
-const PROJECT_ID = "demo-boxwise";
-const TEST_EMAIL = "owner@boxwise.test";
 const CHROME_BIN = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 function sleep(ms) {
@@ -214,35 +211,13 @@ async function fillInputTestId(cdp, testId, value) {
   assert.equal(ok, true, `Failed to fill [data-testid="${testId}"]`);
 }
 
-async function fetchEmulatorOobLink(email) {
-  return waitFor(
-    async () => {
-      const res = await fetch(
-        `${AUTH_EMULATOR_ORIGIN}/emulator/v1/projects/${PROJECT_ID}/oobCodes`,
-      );
-      if (!res.ok) return null;
-      const data = await res.json();
-      const codes = (data.oobCodes || []).filter(
-        (c) => c.email === email && c.requestType === "EMAIL_SIGNIN",
-      );
-      return codes.length > 0 ? codes[codes.length - 1].oobLink : null;
-    },
-    { timeoutMs: 15000, intervalMs: 200, label: "Auth Emulator oobCode link" },
-  );
-}
-
 async function signInAndMintJarvisKey(cdp) {
   await cdp.navigate(`${HOSTING_ORIGIN}/`);
   await waitFor(
     () => cdp.evaluate(`window.location.pathname === "/sign-in"`),
     { label: "redirect to /sign-in" },
   );
-  await fillInputTestId(cdp, "sign-in-email-input", TEST_EMAIL);
-  await clickTestId(cdp, "send-sign-in-link-btn");
-  await waitForSelector(cdp, '[data-testid="check-your-email-state"]', "Check your email state");
-
-  const oobLink = await fetchEmulatorOobLink(TEST_EMAIL);
-  await cdp.navigate(oobLink);
+  await clickTestId(cdp, "emulator-google-sign-in-btn");
   await waitFor(
     () =>
       cdp.evaluate(

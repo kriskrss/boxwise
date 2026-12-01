@@ -15,7 +15,7 @@
     "assets:build": "node scripts/build-assets.mjs",
     "web:start": "EXPO_PUBLIC_USE_EMULATORS=true npx expo start --web",
     "web:export": "npx expo export --platform web",
-    "web:export:emulator": "EXPO_PUBLIC_USE_EMULATORS=true npx expo export --platform web",
+    "web:export:emulator": "EXPO_PUBLIC_USE_EMULATORS=true EXPO_PUBLIC_FIREBASE_PROJECT_ID=demo-boxwise EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=demo-boxwise.firebaseapp.com EXPO_PUBLIC_FIREBASE_API_KEY=demo-boxwise-api-key EXPO_PUBLIC_FIREBASE_APP_ID=1:000000000000:web:demo-boxwise npx expo export --platform web",
     "test": "node --import tsx --test tests/*.test.ts",
     "e2e": "PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npm run functions:build && PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npx firebase-tools emulators:exec --project demo-boxwise --only auth,firestore,functions \"node scripts/e2e-agent-move.mjs\"",
     "e2e:auth": "PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npm run functions:build && npm run web:export:emulator && PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npx firebase-tools emulators:exec --project demo-boxwise --only auth,firestore,functions,hosting \"node scripts/e2e-auth-flow.mjs\"",
