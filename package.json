@@ -23,10 +23,11 @@
     "e2e:phase5": "PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npm run functions:build && npm run web:export:emulator && PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npx firebase-tools emulators:exec --project demo-boxwise --only auth,firestore,functions,hosting \"node scripts/e2e-phase5-overview-search.mjs\"",
     "test:e2e": "npm run e2e",
     "firebase:artifacts:policy": "npx firebase-tools functions:artifacts:setpolicy --location us-central1 --days 1",
-    "deploy:prepare": "npm run typecheck && npm run openapi:check && npm test && npm run functions:build && npm run web:export",
+    "deploy:prepare": "npm run typecheck && npm run openapi:check && npm test && npm run functions:build && npm run web:export && npm run web:inject",
     "smoke:prod": "node scripts/smoke-production.mjs",
     "smoke:emulator": "PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npm run functions:build && npm run web:export:emulator && PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npx firebase-tools emulators:exec --project demo-boxwise --only auth,firestore,functions,hosting \"node scripts/smoke-production.mjs --emulator\"",
-    "smoke:emulator:dry": "PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npm run functions:build && npm run web:export:emulator && PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npx firebase-tools emulators:exec --project demo-boxwise --only auth,firestore,functions,hosting \"node scripts/smoke-production.mjs --emulator --dry-run\""
+    "smoke:emulator:dry": "PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npm run functions:build && npm run web:export:emulator && PATH=\"/opt/homebrew/opt/openjdk@21/bin:$PATH\" npx firebase-tools emulators:exec --project demo-boxwise --only auth,firestore,functions,hosting \"node scripts/smoke-production.mjs --emulator --dry-run\"",
+    "web:inject": "node scripts/inject-web-html.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/play": "^0.4.1",
