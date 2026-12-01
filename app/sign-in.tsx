@@ -1,44 +1,89 @@
-import React, { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Badge, Button, ThemeToggle, WorkshopInput } from "../src/components";
+import React, { useMemo, useState } from "react";
+import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Badge, Button, ThemeToggle } from "../src/components";
 import { useAuth } from "../src/hooks/useAuth";
+import { isCurrentBrowserEmbeddedWebView } from "../src/lib/googleAuth";
 import { RADII, SPACING, TYPOGRAPHY, useTheme } from "../src/theme/ThemeContext";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+type SignInUiState =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "popup-closed"; message: string }
+  | { kind: "blocked"; message: string }
+  | { kind: "error"; message: string };
 
 export default function SignInScreen() {
   const { palette, isDark } = useTheme();
-  const { sendSignInLink, isEmulatorMode } = useAuth();
+  const {
+    signInWithGoogle,
+    signInWithGoogleRedirect,
+    signInWithEmulatorGoogle,
+    redirectError,
+    clearRedirectError,
+    isEmulatorMode,
+  } = useAuth();
 
-  const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [uiState, setUiState] = useState<SignInUiState>({ kind: "idle" });
+  const [emulatorSubmitting, setEmulatorSubmitting] = useState(false);
 
-  const handleSendLink = async () => {
-    const trimmed = email.trim().toLowerCase();
-    if (!EMAIL_PATTERN.test(trimmed)) {
-      setError("Enter a valid email address.");
-      return;
-    }
+  const isEmbeddedWebView = useMemo(() => isCurrentBrowserEmbeddedWebView(), []);
 
-    setSubmitting(true);
-    setError(null);
-    try {
-      await sendSignInLink(trimmed);
-      setSentTo(trimmed);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send sign-in link.");
-    } finally {
-      setSubmitting(false);
-    }
+  const handlePopupSignIn = () => {
+    clearRedirectError();
+    setUiState({ kind: "loading" });
+
+    void signInWithGoogle().then((outcome) => {
+      if (outcome.status === "signed-in") {
+        setUiState({ kind: "idle" });
+      } else if (outcome.status === "cancelled") {
+        setUiState({ kind: "popup-closed", message: outcome.message });
+      } else if (outcome.status === "popup-blocked") {
+        setUiState({ kind: "blocked", message: outcome.message });
+      } else {
+        setUiState({ kind: "error", message: outcome.message });
+      }
+    });
   };
 
+  const handleRedirectFallback = () => {
+    clearRedirectError();
+    setUiState({ kind: "loading" });
+    void signInWithGoogleRedirect().catch((err) => {
+      setUiState({
+        kind: "error",
+        message:
+          err instanceof Error && err.message
+            ? err.message
+            : "Could not start full-page Google sign-in.",
+      });
+    });
+  };
+
+  const handleEmulatorSignIn = () => {
+    clearRedirectError();
+    setEmulatorSubmitting(true);
+    setUiState({ kind: "idle" });
+    void signInWithEmulatorGoogle("owner@boxwise.test")
+      .catch((err) => {
+        setUiState({
+          kind: "error",
+          message:
+            err instanceof Error && err.message
+              ? err.message
+              : "Could not sign in with Emulator Owner.",
+        });
+      })
+      .finally(() => {
+        setEmulatorSubmitting(false);
+      });
+  };
+
+  const activeErrorMessage =
+    uiState.kind === "error" ? uiState.message : redirectError;
+  const isLoading = uiState.kind === "loading" || emulatorSubmitting;
+
   return (
-    <KeyboardAvoidingView
-      style={[styles.page, { backgroundColor: palette.canvas }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <View style={[styles.page, { backgroundColor: palette.canvas }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -67,14 +112,114 @@ export default function SignInScreen() {
           >
             <View style={styles.cardHeader}>
               <Text style={[TYPOGRAPHY.display, { color: palette.textPrimary }]}>
-                {sentTo ? "Check your email" : "Sign in to Boxwise"}
+                Sign in to Boxwise
               </Text>
               <Text style={[TYPOGRAPHY.bodyPrimary, { color: palette.textSecondary }]}>
-                {sentTo
-                  ? `We sent a passwordless sign-in link to ${sentTo}. Open the link to access your storage space.`
-                  : "Enter your email address and we will send a one-click sign-in link — no password required."}
+                Sign in with your Google account to access your home storage inventory.
               </Text>
             </View>
+
+            {isEmbeddedWebView ? (
+              <View
+                testID="webview-warning-banner"
+                accessibilityRole="alert"
+                style={[
+                  styles.noticeBox,
+                  { backgroundColor: palette.accentTint, borderColor: palette.accent },
+                ]}
+              >
+                <Text style={[TYPOGRAPHY.sectionSubhead, { color: palette.textPrimary }]}>
+                  Open in Safari or Chrome
+                </Text>
+                <Text style={[TYPOGRAPHY.bodySecondary, { color: palette.textSecondary }]}>
+                  Google blocks sign-in inside embedded app browsers. Use the menu to open Boxwise in Safari or Chrome.
+                </Text>
+              </View>
+            ) : null}
+
+            {uiState.kind === "popup-closed" ? (
+              <View
+                testID="google-popup-closed-notice"
+                style={[
+                  styles.noticeBox,
+                  { backgroundColor: palette.inset, borderColor: palette.border },
+                ]}
+              >
+                <Text style={[TYPOGRAPHY.bodySecondary, { color: palette.textSecondary }]}>
+                  {uiState.message}
+                </Text>
+              </View>
+            ) : null}
+
+            {activeErrorMessage && uiState.kind !== "blocked" ? (
+              <View
+                testID="google-sign-in-error"
+                accessibilityRole="alert"
+                style={[
+                  styles.noticeBox,
+                  { backgroundColor: palette.inset, borderColor: palette.danger },
+                ]}
+              >
+                <Text style={[TYPOGRAPHY.bodySecondary, { color: palette.danger }]}>
+                  {activeErrorMessage}
+                </Text>
+              </View>
+            ) : null}
+
+            {uiState.kind === "blocked" ? (
+              <View
+                testID="google-popup-blocked-state"
+                style={[
+                  styles.blockedCard,
+                  { backgroundColor: palette.accentTint, borderColor: palette.accent },
+                ]}
+              >
+                <Text style={[TYPOGRAPHY.sectionSubhead, { color: palette.textPrimary }]}>
+                  Popup blocked by your browser
+                </Text>
+                <Text style={[TYPOGRAPHY.bodySecondary, { color: palette.textSecondary }]}>
+                  Allow popups for this site and try again, or continue with full-page Google sign-in.
+                </Text>
+                <View style={styles.blockedActions}>
+                  <Button
+                    label="Continue with full-page redirect"
+                    variant="primary"
+                    fullWidth
+                    loading={isLoading}
+                    onPress={handleRedirectFallback}
+                    testID="google-redirect-fallback-btn"
+                  />
+                  <Button
+                    label="Try popup again"
+                    variant="secondary"
+                    fullWidth
+                    disabled={isLoading}
+                    onPress={handlePopupSignIn}
+                    testID="google-retry-popup-btn"
+                  />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.actionBlock}>
+                <Button
+                  label="Sign in with Google"
+                  variant="primary"
+                  fullWidth
+                  loading={uiState.kind === "loading"}
+                  disabled={emulatorSubmitting}
+                  onPress={handlePopupSignIn}
+                  testID="google-sign-in-btn"
+                />
+                {uiState.kind === "loading" ? (
+                  <Text
+                    testID="google-sign-in-loading"
+                    style={[TYPOGRAPHY.bodySecondary, styles.loadingText, { color: palette.textSecondary }]}
+                  >
+                    Waiting for Google sign-in…
+                  </Text>
+                ) : null}
+              </View>
+            )}
 
             {isEmulatorMode ? (
               <View
@@ -85,85 +230,23 @@ export default function SignInScreen() {
               >
                 <Badge label="Local Emulator Mode" variant="accent" />
                 <Text style={[TYPOGRAPHY.bodySecondary, { color: palette.textSecondary }]}>
-                  Sign-in links are delivered to the local Firebase Auth Emulator inbox (port 9099).
+                  Firebase Auth Emulator active on port 9099.
                 </Text>
+                <Button
+                  label="Sign in as Emulator Owner (owner@boxwise.test)"
+                  variant="secondary"
+                  fullWidth
+                  loading={emulatorSubmitting}
+                  disabled={uiState.kind === "loading"}
+                  onPress={handleEmulatorSignIn}
+                  testID="emulator-google-sign-in-btn"
+                />
               </View>
             ) : null}
-
-            {sentTo ? (
-              <View style={styles.sentBlock} testID="check-your-email-state">
-                <View
-                  style={[
-                    styles.sentEmailBox,
-                    { backgroundColor: palette.inset, borderColor: palette.border },
-                  ]}
-                >
-                  <Text style={[TYPOGRAPHY.bodySecondary, { color: palette.textSecondary }]}>
-                    Waiting for confirmation link for:
-                  </Text>
-                  <Text style={[TYPOGRAPHY.sectionSubhead, { color: palette.textPrimary }]}>
-                    {sentTo}
-                  </Text>
-                </View>
-
-                {error ? (
-                  <Text style={[TYPOGRAPHY.bodySecondary, { color: palette.danger }]}>
-                    {error}
-                  </Text>
-                ) : null}
-
-                <View style={styles.sentActions}>
-                  <Button
-                    label="Resend link"
-                    variant="primary"
-                    loading={submitting}
-                    onPress={() => void handleSendLink()}
-                    testID="resend-sign-in-link-btn"
-                  />
-                  <Button
-                    label="Use a different email"
-                    variant="secondary"
-                    onPress={() => {
-                      setSentTo(null);
-                      setError(null);
-                    }}
-                    testID="change-email-btn"
-                  />
-                </View>
-              </View>
-            ) : (
-              <View style={styles.formBlock}>
-                <WorkshopInput
-                  label="Email address"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChangeText={(value) => {
-                    setEmail(value);
-                    if (error) setError(null);
-                  }}
-                  error={error}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  keyboardType="email-address"
-                  returnKeyType="send"
-                  onSubmitEditing={() => void handleSendLink()}
-                  testID="sign-in-email-input"
-                />
-                <Button
-                  label="Send sign-in link"
-                  variant="primary"
-                  fullWidth
-                  loading={submitting}
-                  onPress={() => void handleSendLink()}
-                  testID="send-sign-in-link-btn"
-                />
-              </View>
-            )}
           </View>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -213,27 +296,31 @@ const styles = StyleSheet.create({
   cardHeader: {
     gap: SPACING.sm,
   },
-  emulatorBanner: {
-    borderWidth: 1,
-    borderRadius: RADII.boxTile,
-    padding: SPACING.md,
-    gap: SPACING.xs + 2,
+  actionBlock: {
+    gap: SPACING.sm,
   },
-  formBlock: {
-    gap: SPACING.md,
+  loadingText: {
+    textAlign: "center",
   },
-  sentBlock: {
-    gap: SPACING.md,
-  },
-  sentEmailBox: {
+  noticeBox: {
     borderWidth: 1,
     borderRadius: RADII.boxTile,
     padding: SPACING.md,
     gap: SPACING.xs,
   },
-  sentActions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+  blockedCard: {
+    borderWidth: 1,
+    borderRadius: RADII.boxTile,
+    padding: SPACING.md,
+    gap: SPACING.md,
+  },
+  blockedActions: {
+    gap: SPACING.sm,
+  },
+  emulatorBanner: {
+    borderWidth: 1,
+    borderRadius: RADII.boxTile,
+    padding: SPACING.md,
     gap: SPACING.sm,
   },
 });

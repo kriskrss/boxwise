@@ -73,8 +73,6 @@ function AuthGate() {
 
   const firstSegment = segments[0];
   const isSignInRoute = firstSegment === "sign-in";
-  const isAuthCallbackRoute = firstSegment === "auth";
-  const isPublicAuthRoute = isSignInRoute || isAuthCallbackRoute;
   const navigationReady = Boolean(rootNavigationState?.key);
 
   useEffect(() => {
@@ -83,7 +81,7 @@ function AuthGate() {
     }
 
     if (!user) {
-      if (!isPublicAuthRoute) {
+      if (!isSignInRoute) {
         router.replace("/sign-in");
       }
       return;
@@ -92,7 +90,7 @@ function AuthGate() {
     if (space && isSignInRoute) {
       router.replace("/");
     }
-  }, [navigationReady, loading, user, space, isPublicAuthRoute, isSignInRoute, router]);
+  }, [navigationReady, loading, user, space, isSignInRoute, router]);
 
   let content: React.ReactNode;
   if (firebaseConfigError) {
@@ -105,9 +103,9 @@ function AuthGate() {
     );
   } else if (loading) {
     content = <FullScreenStatus message="Checking session…" />;
-  } else if (!user && !isPublicAuthRoute) {
+  } else if (!user && !isSignInRoute) {
     content = <FullScreenStatus message="Redirecting to sign-in…" />;
-  } else if (user && !space && !isAuthCallbackRoute) {
+  } else if (user && !space) {
     if (bootstrapError && !bootstrapping) {
       content = (
         <FullScreenStatus

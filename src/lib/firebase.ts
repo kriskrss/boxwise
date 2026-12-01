@@ -1,8 +1,6 @@
-import * as Linking from "expo-linking";
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
-import { Platform } from "react-native";
 import {
   resolveFirebaseClientConfig,
   type FirebaseClientEnv,
@@ -75,11 +73,4 @@ if (isEmulatorMode && auth && db) {
       // Ignore duplicate connection attempts under Fast Refresh
     }
   }
-}
-
-export function getSignInActionUrl(): string {
-  if (Platform.OS === "web" && typeof window !== "undefined") {
-    return `${window.location.origin}/auth/callback`;
-  }
-  return Linking.createURL("/auth/callback");
 }

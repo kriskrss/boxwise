@@ -1,9 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  isSignInWithEmailLink,
   onAuthStateChanged,
-  sendSignInLinkToEmail,
-  signInWithEmailLink,
   signOut as firebaseSignOut,
   type User,
 } from "firebase/auth";
@@ -12,12 +9,21 @@ import { boxwiseApi } from "../lib/api";
 import {
   auth,
   firebaseConfigError,
-  getSignInActionUrl,
   isEmulatorMode,
 } from "../lib/firebase";
-import { getStorageItem, removeStorageItem, setStorageItem } from "../lib/storage";
+import {
+  classifyGoogleAuthError,
+  consumeGoogleRedirectResult,
+  runGooglePopup,
+  signInWithEmulatorGoogleCredential,
+  startGoogleRedirect,
+} from "../lib/googleAuth";
 
-export const EMAIL_FOR_SIGN_IN_KEY = "boxwise.emailForSignIn";
+export type GoogleSignInOutcome =
+  | { status: "signed-in"; space: Space }
+  | { status: "cancelled"; message: string }
+  | { status: "popup-blocked"; message: string }
+  | { status: "error"; message: string };
 
 export interface AuthContextValue {
   user: User | null;
@@ -25,12 +31,13 @@ export interface AuthContextValue {
   loading: boolean;
   bootstrapping: boolean;
   bootstrapError: string | null;
+  redirectError: string | null;
   isEmulatorMode: boolean;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
-  sendSignInLink: (email: string) => Promise<void>;
-  getStoredSignInEmail: () => Promise<string | null>;
-  isEmailSignInLinkUrl: (href: string) => boolean;
-  completeSignInLink: (email: string, href: string) => Promise<Space>;
+  signInWithGoogle: () => Promise<GoogleSignInOutcome>;
+  signInWithGoogleRedirect: () => Promise<void>;
+  signInWithEmulatorGoogle: (email?: string) => Promise<Space>;
+  clearRedirectError: () => void;
   retryBootstrap: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -43,6 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [bootstrapping, setBootstrapping] = useState(false);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [redirectError, setRedirectError] = useState<string | null>(null);
 
   const bootstrapPromises = useRef<Map<string, Promise<Space>>>(new Map());
 
@@ -85,6 +93,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    let active = true;
+
+    void consumeGoogleRedirectResult(auth).then((result) => {
+      if (!active) return;
+      if (result.status === "signed-in") {
+        setRedirectError(null);
+        setUser(result.credential.user);
+        void ensureBootstrapped(result.credential.user).catch(() => {
+          // Error captured in bootstrapError state for AuthGate retry UI
+        });
+      } else if (result.status === "error" || result.status === "cancelled") {
+        setRedirectError(result.message);
+      }
+    });
+
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setLoading(false);
@@ -96,12 +119,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      setRedirectError(null);
       void ensureBootstrapped(nextUser).catch(() => {
         // Error captured in bootstrapError state for AuthGate retry UI
       });
     });
 
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [ensureBootstrapped]);
 
   const getIdToken = useCallback(
@@ -118,33 +145,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user],
   );
 
-  const sendSignInLink = useCallback(async (email: string) => {
+  const clearRedirectError = useCallback(() => {
+    setRedirectError(null);
+  }, []);
+
+  const signInWithGoogle = useCallback(async (): Promise<GoogleSignInOutcome> => {
+    if (!auth) {
+      return {
+        status: "error",
+        message: firebaseConfigError ?? "Firebase Auth is not configured.",
+      };
+    }
+
+    setRedirectError(null);
+    let credential;
+    try {
+      // Trigger popup synchronously before any await so browsers preserve the user gesture.
+      credential = await runGooglePopup(auth);
+    } catch (err) {
+      const classified = classifyGoogleAuthError(err);
+      if (classified.kind === "cancelled") {
+        return { status: "cancelled", message: classified.message };
+      }
+      if (classified.kind === "popup-blocked") {
+        return { status: "popup-blocked", message: classified.message };
+      }
+      return { status: "error", message: classified.message };
+    }
+
+    setUser(credential.user);
+    try {
+      const bootstrapped = await ensureBootstrapped(credential.user);
+      return { status: "signed-in", space: bootstrapped };
+    } catch (err) {
+      return {
+        status: "error",
+        message:
+          err instanceof Error && err.message
+            ? err.message
+            : "Signed in with Google, but could not initialize your Boxwise space.",
+      };
+    }
+  }, [ensureBootstrapped]);
+
+  const signInWithGoogleRedirect = useCallback(async () => {
     if (!auth) {
       throw new Error(firebaseConfigError ?? "Firebase Auth is not configured.");
     }
-    const normalized = email.trim().toLowerCase();
-    await sendSignInLinkToEmail(auth, normalized, {
-      url: getSignInActionUrl(),
-      handleCodeInApp: true,
-    });
-    await setStorageItem(EMAIL_FOR_SIGN_IN_KEY, normalized);
+    setRedirectError(null);
+    try {
+      await startGoogleRedirect(auth);
+    } catch (err) {
+      const classified = classifyGoogleAuthError(err);
+      setRedirectError(classified.message);
+      throw err;
+    }
   }, []);
 
-  const getStoredSignInEmail = useCallback(() => getStorageItem(EMAIL_FOR_SIGN_IN_KEY), []);
-
-  const isEmailSignInLinkUrl = useCallback(
-    (href: string) => (auth ? isSignInWithEmailLink(auth, href) : false),
-    [],
-  );
-
-  const completeSignInLink = useCallback(
-    async (email: string, href: string): Promise<Space> => {
+  const signInWithEmulatorGoogle = useCallback(
+    async (email?: string): Promise<Space> => {
       if (!auth) {
         throw new Error(firebaseConfigError ?? "Firebase Auth is not configured.");
       }
-      const normalized = email.trim().toLowerCase();
-      const credential = await signInWithEmailLink(auth, normalized, href);
-      await removeStorageItem(EMAIL_FOR_SIGN_IN_KEY);
+      setRedirectError(null);
+      const credential = await signInWithEmulatorGoogleCredential(auth, isEmulatorMode, email);
       setUser(credential.user);
       return ensureBootstrapped(credential.user);
     },
@@ -167,6 +231,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setSpace(null);
     setBootstrapError(null);
+    setRedirectError(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -176,12 +241,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       bootstrapping,
       bootstrapError,
+      redirectError,
       isEmulatorMode,
       getIdToken,
-      sendSignInLink,
-      getStoredSignInEmail,
-      isEmailSignInLinkUrl,
-      completeSignInLink,
+      signInWithGoogle,
+      signInWithGoogleRedirect,
+      signInWithEmulatorGoogle,
+      clearRedirectError,
       retryBootstrap,
       signOut,
     }),
@@ -191,11 +257,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       bootstrapping,
       bootstrapError,
+      redirectError,
       getIdToken,
-      sendSignInLink,
-      getStoredSignInEmail,
-      isEmailSignInLinkUrl,
-      completeSignInLink,
+      signInWithGoogle,
+      signInWithGoogleRedirect,
+      signInWithEmulatorGoogle,
+      clearRedirectError,
       retryBootstrap,
       signOut,
     ],
